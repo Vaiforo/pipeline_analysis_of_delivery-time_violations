@@ -2,4 +2,7 @@
 name = "pipeline-analysis-of-delivery-time-violations"
 version = "0.1.0"
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "kagglehub>=1.0.3",
+    "pandas>=3.1.2",
+]
