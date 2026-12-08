@@ -56,3 +56,13 @@ SELECT *
 FROM file('spark/2018-05/clear-orders/part-*.parquet', 'Parquet')
 LIMIT 10;
 ```
+
+### Запись мая в ClickHouse
+
+После обработки мая в Spark открыаем веб-интерфейс ClickHouse и вход с логином `dwh` и паролем `dev_password`. [ClickHouse Play](http://localhost:8123/play)
+
+1. Выполняем по очереди оба `CREATE TABLE`. Они создадут основную таблицу `dwh.fact_orders` и промежуточную `dwh.fact_orders_stage`. [Создание таблиц](sql/core/create_fact_orders.sql)
+
+2. Выполняем `DROP PARTITION`, затем `INSERT`. Первая команда очищает майскую партицию в промежуточной таблице, вторая загружает в неё Parquet из `data/processed/2018-05/clear-orders/`. [Загрузка мая](sql/core/load_fact_orders_stage.sql)
+
+3. Выполняем проверочный `SELECT` из того же файла. Сверяем `rows` с `clear_rows` из лога Spark и проверяем, что `rows` совпадает с `unique_orders`. Если числа сходятся, выполняем последнюю команду `REPLACE PARTITION`: она опубликует данные за май 2018 года в `dwh.fact_orders`.

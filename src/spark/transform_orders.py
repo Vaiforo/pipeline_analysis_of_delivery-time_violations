@@ -52,6 +52,12 @@ def main() -> None:
         )
 
         clear_orders = orders.filter(F.col("reject_reason").isNull())
+        clear_orders = (
+            clear_orders
+            .withColumn("customer_state", F.element_at("customer_states", 1))
+            .drop("customer_states")
+        )
+
         rejected_orders = orders.filter(F.col("reject_reason").isNotNull())
 
         clear_orders.write.mode("overwrite").parquet(
