@@ -1,0 +1,44 @@
+services:
+  spark-master:
+    image: apache/spark:3.5.1-scala2.12-java17-python3-ubuntu
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.master.Master
+      - --host
+      - spark-master
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./data:/opt/project/data
+      - ./src:/opt/project/src:ro
+
+  spark-worker:
+    image: apache/spark:3.5.1-scala2.12-java17-python3-ubuntu
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - --cores
+      - "2"
+      - --memory
+      - 2g
+      - spark://spark-master:7077
+    depends_on:
+      - spark-master
+    volumes:
+      - ./data:/opt/project/data
+  
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.8
+    environment:
+      CLICKHOUSE_DB: dwh
+      CLICKHOUSE_USER: dwh
+      CLICKHOUSE_PASSWORD: dev_password
+    ports:
+      - "127.0.0.1:8123:8123"
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./data/processed:/var/lib/clickhouse/user_files/spark:ro
+
+volumes:
+  clickhouse-data:

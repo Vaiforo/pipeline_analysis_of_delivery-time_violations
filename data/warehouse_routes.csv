@@ -1,0 +1,4 @@
+customer_state;warehouse_id;target_pct
+SP;WH_01;95%
+RJ;WH_02;92%
+MG;WH_02;93%

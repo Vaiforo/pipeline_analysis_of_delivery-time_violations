@@ -1,0 +1,5 @@
+outs:
+- md5: 636c91395b6f4c380b604321e5297170
+  size: 1212865
+  hash: md5
+  path: 2018-05.csv
