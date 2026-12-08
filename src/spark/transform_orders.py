@@ -95,12 +95,18 @@ def reject_orders_with_invalid_dates(orders):
         F.array_compact(F.array(*invalid_fields))
     )
 
+    missing_delivery_date = (
+        F.col("order_delivered_customer_date").isNull() | F.col(
+            "order_estimated_delivery_date").isNull()
+    )
+
     should_rejected = (
         (F.col("order_status") == "delivered") & (
-            F.size("invalid_date_columns") > 0)
+            F.size("invalid_date_columns") > 0) | missing_delivery_date
     )
     rejected_count = orders.filter(should_rejected).count()
-    print(f"Переведено в rejected: {rejected_count}", flush=True)
+    print(
+        f"Переведено в rejected (incorrect_date): {rejected_count}", flush=True)
 
     orders = orders.withColumn(
         "reject_reason",
@@ -144,6 +150,9 @@ def filter_orders_by_state_and_reject_duplicates(orders, customers, states):
         (F.col("customer_row_count") > 1) &
         ~F.col("order_status").isin("canceled", "rejected")
     )
+
+    print(
+        f"Переведено в rejected (duplicated_customer): {should_reject_duplicate}", flush=True)
 
     return (
         orders.join(customer_info, on="customer_id", how="inner")
