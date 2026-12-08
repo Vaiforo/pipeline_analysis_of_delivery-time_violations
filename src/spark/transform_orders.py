@@ -19,18 +19,37 @@ def main() -> None:
     args = parser.parse_args()
 
     spark = SparkSession.builder.appName("transform-orders").getOrCreate()
+    spark.sparkContext.setLogLevel("WARN")
 
     try:
         orders = read_orders(spark=spark, path=args.orders)
+        input_rows = orders.count()
 
         validate_purchase_month(orders, args.month)
         orders = orders.dropDuplicates()
+        duplicate_rows = input_rows - orders.count()
+
+        print(
+            f"input_rows={input_rows} duplicate_rows={duplicate_rows}", flush=True)
+
         orders = reject_orders_with_invalid_dates(orders=orders)
 
         customers = read_customers(spark=spark, path=args.customers)
 
         orders = filter_orders_by_state_and_reject_duplicates(
             orders=orders, customers=customers, states=["SP", "RJ", "MG"])
+
+        output_counts = orders.agg(
+            F.count("*").alias("output_rows"),
+            F.count("reject_reason").alias("rejected_rows"),
+        ).first()
+
+        print(
+            f"output_rows={output_counts['output_rows']} "
+            f"rejected_rows={output_counts['rejected_rows']} "
+            f"clear_rows={output_counts['output_rows'] - output_counts['rejected_rows']}",
+            flush=True,
+        )
 
         clear_orders = orders.filter(F.col("reject_reason").isNull())
         rejected_orders = orders.filter(F.col("reject_reason").isNotNull())
@@ -101,12 +120,9 @@ def reject_orders_with_invalid_dates(orders):
     )
 
     should_rejected = (
-        (F.col("order_status") == "delivered") & (
-            F.size("invalid_date_columns") > 0) | missing_delivery_date
+        (F.col("order_status") == "delivered")
+        & ((F.size("invalid_date_columns") > 0) | missing_delivery_date)
     )
-    rejected_count = orders.filter(should_rejected).count()
-    print(
-        f"Переведено в rejected (incorrect_date): {rejected_count}", flush=True)
 
     orders = orders.withColumn(
         "reject_reason",
@@ -144,19 +160,33 @@ def filter_orders_by_state_and_reject_duplicates(orders, customers, states):
         F.collect_set("customer_state").alias("customer_states")
     )
 
+    joined = orders.join(customer_info, on="customer_id", how="left")
+
     selected_states = F.array(*[F.lit(state) for state in states])
+
+    has_state = F.coalesce(F.size("customer_states") > 0, F.lit(False))
+    in_selected_states = F.arrays_overlap(
+        F.col("customer_states"), selected_states)
+
+    state_counts = joined.agg(
+        F.count(F.when(has_state & ~in_selected_states, 1)
+                ).alias("other_state_rows"),
+        F.count(F.when(~has_state, 1)).alias("unknown_state_rows")
+    ).first()
+
+    print(
+        f"other_state_rows={state_counts['other_state_rows']} "
+        f"unknown_state_rows={state_counts['unknown_state_rows']}",
+        flush=True,
+    )
 
     should_reject_duplicate = (
         (F.col("customer_row_count") > 1) &
         ~F.col("order_status").isin("canceled", "rejected")
     )
 
-    print(
-        f"Переведено в rejected (duplicated_customer): {should_reject_duplicate}", flush=True)
-
     return (
-        orders.join(customer_info, on="customer_id", how="inner")
-        .filter(F.arrays_overlap(F.col("customer_states"), selected_states))
+        joined.filter(in_selected_states)
         .withColumn(
             "reject_reason",
             F.when(should_reject_duplicate, F.lit("duplicated_customer"))
