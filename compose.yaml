@@ -39,6 +39,18 @@ services:
     volumes:
       - clickhouse-data:/var/lib/clickhouse
       - ./data/processed:/var/lib/clickhouse/user_files/spark:ro
+    
+  airflow:
+    image: apache/airflow:3.1.0-python3.12
+    command: standalone
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - airflow-data:/opt/airflow
+      - ./dags:/opt/airflow/dags:ro
 
 volumes:
   clickhouse-data:
+  airflow-data:

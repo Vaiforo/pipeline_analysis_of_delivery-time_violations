@@ -1,4 +1,6 @@
 services:
+  airflow:
+    image: docker.io/apache/airflow:3.1.0-python3.12@sha256:e81cb98fe4e5f60fadde8cc6a1c926a363720339062cd53db04b6442950ab9ee
   clickhouse:
     image: docker.io/clickhouse/clickhouse-server:25.8@sha256:0152dd511befe6a2c2ef53e930726179669b08116da78500b37c51c96ff5ee77
   spark-master:
