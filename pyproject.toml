@@ -3,6 +3,7 @@ name = "pipeline-analysis-of-delivery-time-violations"
 version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
+    "apache-airflow>=3.4.0",
     "kagglehub>=1.0.3",
     "pandas>=3.1.2",
     "pyspark>=4.3.0",

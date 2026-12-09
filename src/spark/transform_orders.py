@@ -3,6 +3,7 @@ from pyspark.sql import functions as F
 from pyspark.sql import SparkSession
 from pyspark.sql.types import StringType, StructField, StructType
 from posixpath import join
+from read_orders import ORDERS_COLUMNS, CUSTOMERS_COLUMNS
 
 
 def main() -> None:
@@ -70,14 +71,7 @@ def main() -> None:
 
 def read_orders(spark, path):
     orders_schema = StructType([
-        StructField("order_id", StringType()),
-        StructField("customer_id", StringType()),
-        StructField("order_status", StringType()),
-        StructField("order_purchase_timestamp", StringType()),
-        StructField("order_approved_at", StringType()),
-        StructField("order_delivered_carrier_date", StringType()),
-        StructField("order_delivered_customer_date", StringType()),
-        StructField("order_estimated_delivery_date", StringType()),
+        StructField(name, StringType()) for name in ORDERS_COLUMNS
     ])
 
     orders = spark.read.schema(orders_schema).option(
@@ -148,11 +142,7 @@ def reject_orders_with_invalid_dates(orders):
 
 def read_customers(spark, path):
     customers_schema = StructType([
-        StructField("customer_id", StringType()),
-        StructField("customer_unique_id", StringType()),
-        StructField("customer_zip_code_prefix", StringType()),
-        StructField("customer_city", StringType()),
-        StructField("customer_state", StringType()),
+        StructField(name, StringType()) for name in CUSTOMERS_COLUMNS
     ])
 
     customers = spark.read.schema(customers_schema).option(
