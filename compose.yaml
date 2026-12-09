@@ -13,7 +13,10 @@ services:
       - ./src:/opt/project/src:ro
 
   spark-worker:
-    image: apache/spark:3.5.1-scala2.12-java17-python3-ubuntu
+    build:
+      context: .
+      dockerfile: Dockerfile.spark-worker
+    image: orders-spark-worker:3.5.1
     command:
       - /opt/spark/bin/spark-class
       - org.apache.spark.deploy.worker.Worker
@@ -22,6 +25,9 @@ services:
       - --memory
       - 2g
       - spark://spark-master:7077
+    user: "50000:0"
+    environment:
+      SPARK_WORKER_DIR: /tmp/spark-worker
     depends_on:
       - spark-master
     volumes:
@@ -41,7 +47,10 @@ services:
       - ./data/processed:/var/lib/clickhouse/user_files/spark:ro
     
   airflow:
-    image: apache/airflow:3.1.0-python3.12
+    build:
+      context: .
+      dockerfile: Dockerfile.airflow
+    image: orders-airflow:3.1.0-spark3.5.1
     command: standalone
     environment:
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
@@ -51,7 +60,7 @@ services:
     volumes:
       - airflow-data:/opt/airflow
       - ./dags:/opt/airflow/dags:ro
-      - ./data:/opt/project/data:ro
+      - ./data:/opt/project/data
       - ./src:/opt/project/src:ro
 
 volumes:

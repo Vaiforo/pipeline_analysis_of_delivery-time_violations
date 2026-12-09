@@ -1,0 +1,5 @@
+FROM apache/spark:3.5.1-scala2.12-java17-python3-ubuntu@sha256:a89ce4ad8abf112e369a74a930eb017da3bc87131855d185768e02ee2484124e
+
+USER root
+RUN useradd --uid 50000 --gid 0 --no-create-home --home-dir /tmp spark-worker
+USER 50000:0

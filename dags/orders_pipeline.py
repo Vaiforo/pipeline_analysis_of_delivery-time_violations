@@ -1,6 +1,8 @@
 import csv
+from hashlib import sha256
 import re
 from pathlib import Path
+import subprocess
 from src.spark.read_orders import CUSTOMERS_COLUMNS, ORDERS_COLUMNS, validate_csv
 
 from airflow.sdk import dag, get_current_context, task
@@ -31,7 +33,34 @@ def orders_pipeline():
             "customers": str(customers_path)
         }
 
-    validate_inputs()
+    @task
+    def transform_orders(batch: dict[str, str]) -> dict[str, str]:
+        run_id = get_current_context()["run_id"]
+        run_key = sha256(run_id.encode("utf-8")).hexdigest()[:16]
+        month = batch["batch_month"]
+        output = f"/opt/project/data/processed/runs/{month}/{run_key}"
+
+        print(f"Spark output: {output}", flush=True)
+
+        subprocess.run(
+            [
+                "spark-submit",
+                "--master", "spark://spark-master:7077",
+                "--deploy-mode", "client",
+                "--conf", "spark.driver.host=airflow",
+                "--conf", "spark.driver.bindAddress=0.0.0.0",
+                "/opt/project/src/spark/transform_orders.py",
+                "--month", month,
+                "--orders", batch["orders"],
+                "--customers", batch["customers"],
+                "--output", output,
+            ],
+            check=True
+        )
+
+        return {"batch_month": month, "output": output}
+
+    transform_orders(validate_inputs())
 
 
 orders_pipeline()
