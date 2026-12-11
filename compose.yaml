@@ -55,6 +55,8 @@ services:
     environment:
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
       PYTHONPATH: /opt/project
+      CLICKHOUSE_USER: dwh
+      CLICKHOUSE_PASSWORD: dev_password
     ports:
       - "127.0.0.1:8081:8080"
     volumes:
@@ -62,6 +64,7 @@ services:
       - ./dags:/opt/airflow/dags:ro
       - ./data:/opt/project/data
       - ./src:/opt/project/src:ro
+      - ./sql:/opt/project/sql:ro
 
 volumes:
   clickhouse-data:
