@@ -65,7 +65,32 @@ services:
       - ./data:/opt/project/data
       - ./src:/opt/project/src:ro
       - ./sql:/opt/project/sql:ro
+  
+  trino:
+    image: trinodb/trino:477
+    depends_on:
+      - clickhouse
+    ports:
+      - "127.0.0.1:8082:8080"
+    environment:
+      TRINO_CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD:-dev_password}"
+      TRINO_POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-dev_postgres_password}"
+    volumes:
+      - ./clickhouse.properties:/etc/trino/catalog/clickhouse.properties:ro
+      - ./postgresql.properties:/etc/trino/catalog/postgresql.properties:ro
+  
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: logistics
+      POSTGRES_USER: dwh
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-dev_postgres_password}"
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
 
 volumes:
   clickhouse-data:
   airflow-data:
+  postgres-data:
