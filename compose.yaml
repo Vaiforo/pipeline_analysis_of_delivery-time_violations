@@ -13,7 +13,10 @@ services:
       - ./src:/opt/project/src:ro
 
   spark-worker:
-    image: apache/spark:3.5.1-scala2.12-java17-python3-ubuntu
+    build:
+      context: .
+      dockerfile: Dockerfile.spark-worker
+    image: orders-spark-worker:3.5.1
     command:
       - /opt/spark/bin/spark-class
       - org.apache.spark.deploy.worker.Worker
@@ -22,6 +25,9 @@ services:
       - --memory
       - 2g
       - spark://spark-master:7077
+    user: "50000:0"
+    environment:
+      SPARK_WORKER_DIR: /tmp/spark-worker
     depends_on:
       - spark-master
     volumes:
@@ -39,6 +45,72 @@ services:
     volumes:
       - clickhouse-data:/var/lib/clickhouse
       - ./data/processed:/var/lib/clickhouse/user_files/spark:ro
+    
+  airflow:
+    build:
+      context: .
+      dockerfile: Dockerfile.airflow
+    image: orders-airflow:3.1.0-spark3.5.1
+    command: standalone
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      PYTHONPATH: /opt/project
+      CLICKHOUSE_USER: dwh
+      CLICKHOUSE_PASSWORD: dev_password
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - airflow-data:/opt/airflow
+      - ./dags:/opt/airflow/dags:ro
+      - ./data:/opt/project/data
+      - ./src:/opt/project/src:ro
+      - ./sql:/opt/project/sql:ro
+  
+  trino:
+    image: trinodb/trino:477
+    depends_on:
+      - clickhouse
+    ports:
+      - "127.0.0.1:8082:8080"
+    environment:
+      TRINO_CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD:-dev_password}"
+      TRINO_POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-dev_postgres_password}"
+    volumes:
+      - ./clickhouse.properties:/etc/trino/catalog/clickhouse.properties:ro
+      - ./postgresql.properties:/etc/trino/catalog/postgresql.properties:ro
+  
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: logistics
+      POSTGRES_USER: dwh
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-dev_postgres_password}"
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  sqlpad:
+    image: sqlpad/sqlpad:7.5.0
+    depends_on:
+      - trino
+    ports:
+      - "127.0.0.1:8083:3000"
+    environment:
+      SQLPAD_ADMIN: admin@sqlpad.local
+      SQLPAD_ADMIN_PASSWORD: "${SQLPAD_ADMIN_PASSWORD:-dev_sqlpad_password}"
+      SQLPAD_CONNECTIONS__trino__name: Trino
+      SQLPAD_CONNECTIONS__trino__driver: trino
+      SQLPAD_CONNECTIONS__trino__host: trino
+      SQLPAD_CONNECTIONS__trino__port: "8080"
+      SQLPAD_CONNECTIONS__trino__username: trino
+      SQLPAD_CONNECTIONS__trino__catalog: clickhouse
+      SQLPAD_CONNECTIONS__trino__schema: dwh
+    volumes:
+      - sqlpad-data:/var/lib/sqlpad
 
 volumes:
   clickhouse-data:
+  airflow-data:
+  postgres-data:
+  sqlpad-data:

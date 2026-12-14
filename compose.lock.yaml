@@ -3,5 +3,7 @@ services:
     image: docker.io/clickhouse/clickhouse-server:25.8@sha256:0152dd511befe6a2c2ef53e930726179669b08116da78500b37c51c96ff5ee77
   spark-master:
     image: docker.io/apache/spark:3.5.1-scala2.12-java17-python3-ubuntu@sha256:a89ce4ad8abf112e369a74a930eb017da3bc87131855d185768e02ee2484124e
-  spark-worker:
-    image: docker.io/apache/spark:3.5.1-scala2.12-java17-python3-ubuntu@sha256:a89ce4ad8abf112e369a74a930eb017da3bc87131855d185768e02ee2484124e
+  sqlpad:
+    image: docker.io/sqlpad/sqlpad:7.5.0@sha256:26c6acdcde437ffc70b52833efcec208afc2aced4a6a0932eb5313ac5a41f853
+  trino:
+    image: docker.io/trinodb/trino:477@sha256:ada485e4bffb90f859b401dc04c393d147b5840846ef66b27110662eb2675854
