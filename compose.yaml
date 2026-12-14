@@ -90,7 +90,27 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
 
+  sqlpad:
+    image: sqlpad/sqlpad:7.5.0
+    depends_on:
+      - trino
+    ports:
+      - "127.0.0.1:8083:3000"
+    environment:
+      SQLPAD_ADMIN: admin@sqlpad.local
+      SQLPAD_ADMIN_PASSWORD: "${SQLPAD_ADMIN_PASSWORD:-dev_sqlpad_password}"
+      SQLPAD_CONNECTIONS__trino__name: Trino
+      SQLPAD_CONNECTIONS__trino__driver: trino
+      SQLPAD_CONNECTIONS__trino__host: trino
+      SQLPAD_CONNECTIONS__trino__port: "8080"
+      SQLPAD_CONNECTIONS__trino__username: trino
+      SQLPAD_CONNECTIONS__trino__catalog: clickhouse
+      SQLPAD_CONNECTIONS__trino__schema: dwh
+    volumes:
+      - sqlpad-data:/var/lib/sqlpad
+
 volumes:
   clickhouse-data:
   airflow-data:
   postgres-data:
+  sqlpad-data:
