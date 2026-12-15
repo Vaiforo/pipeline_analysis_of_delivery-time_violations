@@ -56,7 +56,7 @@ def main() -> None:
             CREATE TEMP TABLE routes_import (LIKE public.warehouse_routes) ON COMMIT DROP;
 
             COPY routes_import (customer_state, warehouse_id, target_pct) FROM STDIN WITH (FORMAT csv);
-            {copy_data.getvalue()}\\.
+{copy_data.getvalue()}\\.
             INSERT INTO public.warehouse_routes (customer_state, warehouse_id, target_pct)
             SELECT customer_state, warehouse_id, target_pct FROM routes_import
             ON CONFLICT (customer_state) DO UPDATE SET
