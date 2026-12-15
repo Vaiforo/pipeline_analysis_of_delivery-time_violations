@@ -119,20 +119,17 @@ def reject_orders_with_invalid_dates(orders):
             "order_estimated_delivery_date").isNull()
     )
 
-    should_rejected = (
-        (F.col("order_status") == "delivered")
-        & ((F.size("invalid_date_columns") > 0) | missing_delivery_date)
-    )
+    should_reject = (F.size("invalid_date_columns") > 0) | missing_delivery_date
 
     orders = orders.withColumn(
         "reject_reason",
-        F.when(should_rejected, F.lit("incorrect_date"))
+        F.when(should_reject, F.lit("incorrect_date"))
     )
 
     orders = orders.withColumn(
         "order_status",
         F.when(
-            should_rejected,
+            should_reject,
             F.lit("rejected")
         ).otherwise(F.col("order_status"))
     )
@@ -164,8 +161,10 @@ def filter_orders_by_state_and_reject_duplicates(orders, customers, states):
     in_selected_states = F.arrays_overlap(
         F.col("customer_states"), selected_states)
 
-    state_counts = joined.agg(
-        F.count(F.when(has_state & ~in_selected_states, 1)
+    problems_with_state = ~has_state | ~in_selected_states
+
+    state_counts = joined.filter(problems_with_state).agg(
+        F.count(F.when(has_state, 1)
                 ).alias("other_state_rows"),
         F.count(F.when(~has_state, 1)).alias("unknown_state_rows")
     ).first()
@@ -181,17 +180,25 @@ def filter_orders_by_state_and_reject_duplicates(orders, customers, states):
         ~F.col("order_status").isin("canceled", "rejected")
     )
 
+    should_reject_no_state = (
+        problems_with_state &
+        ~F.col("order_status").isin("canceled", "rejected")
+    )
+
     return (
-        joined.filter(in_selected_states)
+        joined.filter(in_selected_states | ~has_state)
         .withColumn(
             "reject_reason",
             F.when(should_reject_duplicate, F.lit("duplicated_customer"))
+            .when(should_reject_no_state, F.lit("missing_customer_state"))
             .otherwise(F.col("reject_reason"))
         )
         .withColumn(
             "order_status",
-            F.when(should_reject_duplicate, F.lit("rejected"))
-            .otherwise(F.col("order_status"))
+            F.when(
+                should_reject_duplicate | should_reject_no_state,
+                F.lit("rejected")
+            ).otherwise(F.col("order_status"))
         )
         .drop("customer_row_count")
     )
