@@ -119,7 +119,13 @@ def reject_orders_with_invalid_dates(orders):
             "order_estimated_delivery_date").isNull()
     )
 
-    should_reject = (F.size("invalid_date_columns") > 0) | missing_delivery_date
+    should_reject = (
+        (F.size("invalid_date_columns") > 0)
+        | (
+            (F.col("order_status") == "delivered")
+            & missing_delivery_date
+        )
+    )
 
     orders = orders.withColumn(
         "reject_reason",
@@ -149,7 +155,6 @@ def read_customers(spark, path):
 
 def filter_orders_by_state_and_reject_duplicates(orders, customers, states):
     customer_info = customers.groupBy("customer_id").agg(
-        F.count("*").alias("customer_row_count"),
         F.collect_set("customer_state").alias("customer_states")
     )
 
@@ -175,15 +180,9 @@ def filter_orders_by_state_and_reject_duplicates(orders, customers, states):
         flush=True,
     )
 
-    should_reject_duplicate = (
-        (F.col("customer_row_count") > 1) &
-        ~F.col("order_status").isin("canceled", "rejected")
-    )
+    should_reject_duplicate = F.size("customer_states") > 1
 
-    should_reject_no_state = (
-        problems_with_state &
-        ~F.col("order_status").isin("canceled", "rejected")
-    )
+    should_reject_no_state = ~has_state
 
     return (
         joined.filter(in_selected_states | ~has_state)
@@ -200,7 +199,6 @@ def filter_orders_by_state_and_reject_duplicates(orders, customers, states):
                 F.lit("rejected")
             ).otherwise(F.col("order_status"))
         )
-        .drop("customer_row_count")
     )
 
 
